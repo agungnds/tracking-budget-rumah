@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.agung.budgetrumah'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.agung.budgetrumah"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Sign with debug key so release APK is directly installable out-of-the-box;
+            // replace with your own release keystore for Play Store / production.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/**']
+        }
+    }
+}
+
+dependencies {
+    // Intentionally empty: pure Android framework for minimal APK size (~150-300 KB)
+}

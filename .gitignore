@@ -1,0 +1,11 @@
+# Local spreadsheet snapshots
+data/
+
+# Gradle & Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+.DS_Store
