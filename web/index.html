@@ -331,6 +331,7 @@
     }
 
     function initApp(config) {
+      document.getElementById('alert').classList.add('hidden');
       populateDropdowns(config);
       updateSummaries(config.categorySummary, config.payedSummary, config.totalExpense);
 
