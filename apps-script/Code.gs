@@ -1,333 +1,244 @@
 /**
- * Google Apps Script Web App for TrackingBudgetRumah
- * Spreadsheet ID: 1hxpx5NrfUS0BYJp5aJ4bYIybl87ggv3F2F8brHwyDpE
- *
- * Deploy as Web App:
- * - Execute as: Me (agungnds@gmail.com)
- * - Who has access: Anyone (protected by API_TOKEN)
+ * Google Apps Script Web App untuk Tracking Renovasi Rumah
+ * Mendukung HTTP JSON API untuk APK lokal (via ?action=... / POST JSON)
+ * sekaligus tetap mempertahankan aturan & struktur asli sheet 'transaction' dan 'master data'/'config'.
  */
 
-const SHEET_TRANSACTION = 'transaction';
-const SHEET_MASTER = 'master data';
-
-// Optional: set a secret token here and in the Android app Settings.
-// Leave empty "" to disable token check (not recommended for public URLs).
-const API_TOKEN = '';
-
 function doGet(e) {
-  return handleRequest_(e, null);
+  const params = (e && e.parameter) ? e.parameter : {};
+  const action = params.action ? String(params.action).toLowerCase() : '';
+
+  if (action === 'config') {
+    return jsonOut_(getConfigData());
+  }
+  if (action === 'all') {
+    return jsonOut_(getAllTransactions());
+  }
+
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle('Tracking Renovasi Rumah')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function doPost(e) {
-  let body = {};
   try {
-    if (e && e.postData && e.postData.contents) {
-      body = JSON.parse(e.postData.contents);
-    }
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: 'Invalid JSON body: ' + err.message });
-  }
-  return handleRequest_(e, body);
-}
+    const body = (e && e.postData && e.postData.contents)
+      ? JSON.parse(e.postData.contents)
+      : {};
+    const action = String(body.action || '').toLowerCase();
 
-function handleRequest_(e, body) {
-  try {
-    const params = (e && e.parameter) ? e.parameter : {};
-    const token = (body && body.token) || params.token || '';
-    if (API_TOKEN && token !== API_TOKEN) {
-      return jsonResponse_({ ok: false, error: 'Unauthorized: invalid token' });
+    if (action === 'save') {
+      return jsonOut_(saveTransaction(body));
     }
-
-    const action = ((body && body.action) || params.action || 'list').toLowerCase();
-
-    if (action === 'list' || action === 'read') {
-      return jsonResponse_(listData_());
+    if (action === 'toggle_payed') {
+      return jsonOut_(updateIsPayed(Number(body.rowIndex), body.isPayed));
     }
-    if (action === 'create') {
-      return jsonResponse_(createTransaction_(body));
+    if (action === 'config') {
+      return jsonOut_(getConfigData());
     }
-    if (action === 'update') {
-      return jsonResponse_(updateTransaction_(body));
-    }
-    if (action === 'delete') {
-      return jsonResponse_(deleteTransaction_(body));
-    }
-    if (action === 'toggle_paid') {
-      return jsonResponse_(togglePaid_(body));
+    if (action === 'all') {
+      return jsonOut_(getAllTransactions());
     }
 
-    return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: err.message });
+    return jsonOut_({ success: false, message: 'Action tidak dikenal: ' + action });
+  } catch (error) {
+    return jsonOut_({ success: false, message: 'Error: ' + error.toString() });
   }
 }
 
-function getMasterData_(ss) {
-  const sheet = ss.getSheetByName(SHEET_MASTER);
-  if (!sheet) throw new Error('Sheet "' + SHEET_MASTER + '" not found');
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return { categories: [], responsibles: [] };
-
-  const values = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
-  const categories = [];
-  const responsibles = [];
-  values.forEach(function (row) {
-    const cat = String(row[0] || '').trim();
-    const resp = String(row[1] || '').trim();
-    if (cat && categories.indexOf(cat) === -1) categories.push(cat);
-    if (resp && responsibles.indexOf(resp) === -1) responsibles.push(resp);
-  });
-  return { categories: categories, responsibles: responsibles };
-}
-
-function formatDateCell_(val) {
-  if (val instanceof Date) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  }
-  return String(val || '').trim();
-}
-
-function formatHourCell_(val) {
-  if (val instanceof Date) {
-    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'HH:mm:ss');
-  }
-  return String(val || '').trim();
-}
-
-function listData_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const master = getMasterData_(ss);
-  const sheet = ss.getSheetByName(SHEET_TRANSACTION);
-  if (!sheet) throw new Error('Sheet "' + SHEET_TRANSACTION + '" not found');
-
-  const lastRow = sheet.getLastRow();
-  const transactions = [];
-  let totalAmount = 0;
-  let unpaidCount = 0;
-  const byCategory = {};
-
-  if (lastRow >= 2) {
-    const values = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
-    for (let i = 0; i < values.length; i++) {
-      const row = values[i];
-      const no = row[0];
-      const desc = String(row[7] || '').trim();
-      if (!no && !row[1] && !row[2] && !desc) continue;
-
-      const amount = Number(row[2]) || 0;
-      const isPayed = row[3] === true || String(row[3]).toUpperCase() === 'TRUE';
-      const category = String(row[4] || '').trim();
-      const responsible = String(row[5] || '').trim();
-
-      totalAmount += amount;
-      if (!isPayed) unpaidCount++;
-      if (category) {
-        byCategory[category] = (byCategory[category] || 0) + amount;
-      }
-
-      transactions.push({
-        row: i + 2,
-        no: Number(no) || (i + 2),
-        date: formatDateCell_(row[1]),
-        amount: amount,
-        isPayed: isPayed,
-        category: category,
-        responsible: responsible,
-        hour: formatHourCell_(row[6]),
-        description: desc
-      });
-    }
-  }
-
-  // Return newest first for mobile display
-  transactions.reverse();
-
-  return {
-    ok: true,
-    master: master,
-    summary: {
-      count: transactions.length,
-      totalAmount: totalAmount,
-      unpaidCount: unpaidCount,
-      byCategory: byCategory
-    },
-    transactions: transactions
-  };
-}
-
-function validateInput_(data, master) {
-  const dateStr = String(data.date || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    throw new Error('Format tanggal harus YYYY-MM-DD');
-  }
-  const amount = Number(data.amount);
-  if (!isFinite(amount) || amount <= 0) {
-    throw new Error('Nominal (amount) harus lebih dari 0');
-  }
-  const category = String(data.category || '').trim();
-  if (master.categories.indexOf(category) === -1) {
-    throw new Error('Kategori tidak valid: ' + category);
-  }
-  const responsible = String(data.responsible || '').trim();
-  if (master.responsibles.indexOf(responsible) === -1) {
-    throw new Error('Responsible tidak valid: ' + responsible);
-  }
-  const description = String(data.description || '').trim();
-  if (!description) {
-    throw new Error('Deskripsi wajib diisi');
-  }
-  const hourStr = String(data.hour || '').trim() ||
-    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'HH:mm:ss');
-  const isPayed = data.isPayed === true || String(data.isPayed).toUpperCase() === 'TRUE';
-
-  return {
-    dateStr: dateStr,
-    amount: Math.round(amount),
-    isPayed: isPayed,
-    category: category,
-    responsible: responsible,
-    hourStr: hourStr,
-    description: description
-  };
-}
-
-function parseDateTime_(dateStr, hourStr) {
-  const dParts = dateStr.split('-');
-  const dateObj = new Date(Number(dParts[0]), Number(dParts[1]) - 1, Number(dParts[2]));
-  const hParts = hourStr.split(':');
-  const timeObj = new Date(1899, 11, 30, Number(hParts[0] || 0), Number(hParts[1] || 0), Number(hParts[2] || 0));
-  return { dateObj: dateObj, timeObj: timeObj };
-}
-
-function createTransaction_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const master = getMasterData_(ss);
-    const v = validateInput_(data, master);
-    const sheet = ss.getSheetByName(SHEET_TRANSACTION);
-
-    // Find next 'no' based on max existing 'no'
-    const lastRow = sheet.getLastRow();
-    let maxNo = 1;
-    if (lastRow >= 2) {
-      const nos = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-      nos.forEach(function (r) {
-        const n = Number(r[0]);
-        if (n > maxNo) maxNo = n;
-      });
-    }
-    const nextNo = maxNo + 1;
-    const targetRow = lastRow + 1;
-    const dt = parseDateTime_(v.dateStr, v.hourStr);
-
-    sheet.getRange(targetRow, 1, 1, 8).setValues([[
-      nextNo,
-      dt.dateObj,
-      v.amount,
-      v.isPayed,
-      v.category,
-      v.responsible,
-      dt.timeObj,
-      v.description
-    ]]);
-
-    // Match existing sheet formatting
-    sheet.getRange(targetRow, 2).setNumberFormat('yyyy-mm-dd');
-    sheet.getRange(targetRow, 3).setNumberFormat('#,##0');
-    sheet.getRange(targetRow, 4).insertCheckboxes();
-    sheet.getRange(targetRow, 7).setNumberFormat('h:mm:ss');
-
-    return { ok: true, no: nextNo, row: targetRow };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function findRowByNo_(sheet, no) {
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return -1;
-  const nos = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  for (let i = 0; i < nos.length; i++) {
-    if (Number(nos[i][0]) === Number(no)) {
-      return i + 2;
-    }
-  }
-  return -1;
-}
-
-function updateTransaction_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const no = Number(data.no);
-    if (!no) throw new Error('Field "no" wajib untuk update');
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const master = getMasterData_(ss);
-    const v = validateInput_(data, master);
-    const sheet = ss.getSheetByName(SHEET_TRANSACTION);
-    const targetRow = findRowByNo_(sheet, no);
-    if (targetRow === -1) throw new Error('Transaksi no ' + no + ' tidak ditemukan');
-
-    const dt = parseDateTime_(v.dateStr, v.hourStr);
-    sheet.getRange(targetRow, 2, 1, 7).setValues([[
-      dt.dateObj,
-      v.amount,
-      v.isPayed,
-      v.category,
-      v.responsible,
-      dt.timeObj,
-      v.description
-    ]]);
-
-    return { ok: true, no: no, row: targetRow };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function togglePaid_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const no = Number(data.no);
-    if (!no) throw new Error('Field "no" wajib');
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_TRANSACTION);
-    const targetRow = findRowByNo_(sheet, no);
-    if (targetRow === -1) throw new Error('Transaksi no ' + no + ' tidak ditemukan');
-
-    const current = sheet.getRange(targetRow, 4).getValue() === true;
-    const next = (typeof data.isPayed === 'boolean') ? data.isPayed : !current;
-    sheet.getRange(targetRow, 4).setValue(next);
-    return { ok: true, no: no, isPayed: next };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function deleteTransaction_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const no = Number(data.no);
-    if (!no) throw new Error('Field "no" wajib untuk delete');
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_TRANSACTION);
-    const targetRow = findRowByNo_(sheet, no);
-    if (targetRow === -1) throw new Error('Transaksi no ' + no + ' tidak ditemukan');
-
-    sheet.deleteRow(targetRow);
-    return { ok: true, deletedNo: no };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function jsonResponse_(obj) {
+function jsonOut_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Mengambil data konfigurasi (dropdown Kategori & Penanggung Jawab) dari sheet ke-2 / 'config'
+ * sekaligus menghitung rekap pengeluaran & status pembayaran dari sheet 'transaction'.
+ */
+function getConfigData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+  const configSheet = sheets.length > 1 ? sheets[1] : ss.getSheetByName('config');
+
+  let categories = [];
+  let responsibles = [];
+
+  if (configSheet) {
+    const data = configSheet.getDataRange().getValues();
+    if (data.length > 1) {
+      for (let i = 1; i < data.length; i++) {
+        if (data[i][0]) categories.push(data[i][0].toString().trim());
+        if (data[i][1]) responsibles.push(data[i][1].toString().trim());
+      }
+    }
+  }
+
+  const summary = getCategorySummary(ss);
+
+  return {
+    success: true,
+    categories: [...new Set(categories)],
+    responsibles: [...new Set(responsibles)],
+    categorySummary: summary.categorySummary,
+    payedSummary: summary.payedSummary,
+    totalExpense: summary.totalExpense
+  };
+}
+
+/**
+ * Menghitung total biaya per kategori, status lunas/belum lunas, dan total pengeluaran
+ */
+function getCategorySummary(ss) {
+  if (!ss) ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName('transaction');
+  if (!sheet) sheet = ss.getSheets()[0];
+
+  const categorySummary = {};
+  const payedSummary = { 'Lunas': 0, 'Belum Lunas': 0 };
+  let totalExpense = 0;
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    const data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+    data.forEach(row => {
+      const amount = Number(row[2]) || 0;
+      const isPayed = String(row[3]).toUpperCase() === 'TRUE';
+      const cat = row[4] ? row[4].toString().trim() : 'Lainnya';
+
+      if (amount > 0) {
+        categorySummary[cat] = (categorySummary[cat] || 0) + amount;
+        totalExpense += amount;
+
+        if (isPayed) {
+          payedSummary['Lunas'] += amount;
+        } else {
+          payedSummary['Belum Lunas'] += amount;
+        }
+      }
+    });
+  }
+
+  return { categorySummary, payedSummary, totalExpense };
+}
+
+/**
+ * Menyimpan data transaksi baru ke sheet 'transaction'
+ */
+function saveTransaction(formData) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('transaction');
+    if (!sheet) sheet = ss.getSheets()[0];
+
+    const lastRow = sheet.getLastRow();
+    let newNo = 1;
+    if (lastRow > 1) {
+      const lastNoVal = sheet.getRange(lastRow, 1).getValue();
+      if (!isNaN(lastNoVal) && lastNoVal !== '') {
+        newNo = Number(lastNoVal) + 1;
+      } else {
+        newNo = lastRow;
+      }
+    }
+
+    const now = new Date();
+    const timeZone = ss.getSpreadsheetTimeZone() || 'Asia/Jakarta';
+    const dateStr = Utilities.formatDate(now, timeZone, 'yyyy-MM-dd');
+    const hourStr = Utilities.formatDate(now, timeZone, 'HH:mm:ss');
+
+    sheet.appendRow([
+      newNo,
+      dateStr,
+      Number(formData.amount),
+      formData.isPayed === 'TRUE' || formData.isPayed === true ? 'TRUE' : 'FALSE',
+      formData.category,
+      formData.responsible,
+      hourStr,
+      formData.description || ''
+    ]);
+
+    const summary = getCategorySummary(ss);
+
+    return {
+      success: true,
+      message: 'Data transaksi berhasil disimpan!',
+      categorySummary: summary.categorySummary,
+      payedSummary: summary.payedSummary,
+      totalExpense: summary.totalExpense
+    };
+  } catch (error) {
+    return { success: false, message: 'Gagal menyimpan: ' + error.toString() };
+  }
+}
+
+/**
+ * Mengambil seluruh data transaksi untuk ditampilkan pada halaman 'All Data'
+ */
+function getAllTransactions() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('transaction');
+    if (!sheet) sheet = ss.getSheets()[0];
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return { success: true, data: [] };
+
+    const timeZone = ss.getSpreadsheetTimeZone() || 'Asia/Jakarta';
+    const data = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
+    const transactions = data.map((row, index) => {
+      let dateVal = row[1];
+      if (dateVal instanceof Date) {
+        dateVal = Utilities.formatDate(dateVal, timeZone, 'yyyy-MM-dd');
+      }
+      let hourVal = row[6];
+      if (hourVal instanceof Date) {
+        hourVal = Utilities.formatDate(hourVal, timeZone, 'HH:mm:ss');
+      }
+      return {
+        rowIndex: index + 2,
+        no: row[0],
+        date: dateVal ? dateVal.toString() : '',
+        amount: Number(row[2]) || 0,
+        isPayed: String(row[3]).toUpperCase() === 'TRUE',
+        category: row[4] ? row[4].toString() : '',
+        responsible: row[5] ? row[5].toString() : '',
+        hour: hourVal ? hourVal.toString() : '',
+        description: row[7] ? row[7].toString() : ''
+      };
+    });
+
+    transactions.reverse();
+    return { success: true, data: transactions };
+  } catch (error) {
+    return { success: false, message: error.toString(), data: [] };
+  }
+}
+
+/**
+ * Mengubah status 'is payed' untuk baris tertentu pada sheet 'transaction'
+ */
+function updateIsPayed(rowIndex, isPayed) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName('transaction');
+    if (!sheet) sheet = ss.getSheets()[0];
+
+    const val = (isPayed === true || isPayed === 'TRUE') ? 'TRUE' : 'FALSE';
+    sheet.getRange(rowIndex, 4).setValue(val);
+
+    const summary = getCategorySummary(ss);
+
+    return {
+      success: true,
+      message: 'Status pembayaran berhasil diperbarui!',
+      categorySummary: summary.categorySummary,
+      payedSummary: summary.payedSummary,
+      totalExpense: summary.totalExpense
+    };
+  } catch (error) {
+    return { success: false, message: 'Gagal memperbarui status: ' + error.toString() };
+  }
 }

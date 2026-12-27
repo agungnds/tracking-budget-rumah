@@ -1,442 +1,644 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#0F766E" />
-  <title>Budget Rumah</title>
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tracking Renovasi Rumah</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#2563eb',
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    :root {
-      --primary: #0F766E;
-      --primary-dark: #115E59;
-      --bg: #F1F5F9;
-      --card: #FFFFFF;
-      --text: #0F172A;
-      --muted: #64748B;
-      --border: #E2E8F0;
-      --green: #15803D;
-      --red: #DC2626;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 72px;
-    }
-    header {
-      position: sticky; top: 0; z-index: 10;
-      background: var(--primary); color: #fff;
-      padding: 12px 14px;
-      display: flex; align-items: center; gap: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,.12);
-    }
-    header h1 { font-size: 17px; flex: 1; }
-    .btn {
-      border: 0; border-radius: 8px; padding: 7px 11px;
-      font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .btn-header { background: var(--primary-dark); color: #fff; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-danger { background: var(--red); color: #fff; }
-    .btn-ghost { background: #E2E8F0; color: var(--text); }
-    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
-    .card {
-      background: var(--card); border-radius: 12px; padding: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 10px;
-    }
-    .total { font-size: 24px; font-weight: 700; }
-    .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .chip {
-      font-size: 11px; background: #F8FAFC; border: 1px solid var(--border);
-      border-radius: 999px; padding: 4px 9px; color: #334155;
-    }
-    .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .filters select, .filters input {
-      padding: 9px 10px; border: 1px solid var(--border);
-      border-radius: 8px; background: #fff; font-size: 13px;
-    }
-    .filters select { min-width: 120px; }
-    .filters input { flex: 1; min-width: 140px; }
-    .tx-item {
-      background: #fff; border-radius: 10px; padding: 12px;
-      margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05);
-      cursor: pointer; border-left: 4px solid var(--primary);
-    }
-    .tx-item.unpaid { border-left-color: var(--red); }
-    .tx-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
-    .tx-desc { font-weight: 600; font-size: 14px; word-break: break-word; }
-    .tx-amt { font-weight: 700; font-size: 14px; color: var(--primary); white-space: nowrap; }
-    .tx-bottom {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 6px; font-size: 12px; color: var(--muted); gap: 8px;
-    }
-    .badge {
-      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
-    }
-    .badge-paid { background: #DCFCE7; color: var(--green); }
-    .badge-unpaid { background: #FEE2E2; color: var(--red); }
-    .fab {
-      position: fixed; right: 18px; bottom: 18px;
-      background: var(--primary); color: #fff; border: 0;
-      border-radius: 999px; padding: 14px 20px; font-size: 15px; font-weight: 700;
-      box-shadow: 0 4px 12px rgba(15,118,110,.35); cursor: pointer;
-    }
-    .bar {
-      height: 3px; background: #99F6E4; width: 100%; display: none;
-      animation: pulse 1s infinite alternate;
-    }
-    @keyframes pulse { from { opacity: .4; } to { opacity: 1; } }
-    dialog {
-      border: 0; border-radius: 14px; padding: 18px; width: min(94vw, 440px);
-      margin: auto; box-shadow: 0 12px 30px rgba(0,0,0,.25);
-    }
-    dialog::backdrop { background: rgba(15,23,42,.5); }
-    dialog h2 { font-size: 16px; margin-bottom: 12px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select {
-      width: 100%; padding: 9px 10px; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 14px;
-    }
-    .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 14px; }
-    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
-    .toast {
-      position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%);
-      background: #0F172A; color: #fff; padding: 9px 14px; border-radius: 8px;
-      font-size: 13px; display: none; z-index: 50; max-width: 90vw;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     }
   </style>
 </head>
-<body>
-  <header>
-    <h1>Budget Rumah</h1>
-    <button class="btn btn-header" id="btnSync">Sync</button>
-    <button class="btn btn-header" id="btnSettings">URL</button>
-  </header>
-  <div class="bar" id="loader"></div>
+<body class="bg-slate-100 min-h-screen py-4 px-3 sm:py-6 sm:px-4">
+  <div class="max-w-md mx-auto bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+    
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-blue-600 to-indigo-700 p-5 text-white relative text-center">
+      <button type="button" onclick="openSettings()" title="Pengaturan URL Web App"
+              class="absolute right-3 top-3 px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white text-[10px] font-bold rounded-lg transition">
+        URL
+      </button>
+      <h1 class="text-xl font-bold tracking-wide">Tracking Renovasi Rumah</h1>
+      <p class="text-blue-100 text-xs mt-1">Form Input Transaksi & Ringkasan Pengeluaran</p>
+    </div>
 
-  <main class="container">
-    <section class="card">
-      <div class="total" id="sumTotal">Rp 0</div>
-      <div class="meta" id="sumMeta">Belum tersambung ke Google Sheets</div>
-      <div class="chips" id="catChips"></div>
-    </section>
+    <!-- Loading Spinner -->
+    <div id="loading" class="p-8 text-center">
+      <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
+      <p class="mt-2 text-slate-500 text-xs font-medium">Memuat data & konfigurasi...</p>
+    </div>
 
-    <section class="filters">
-      <select id="filterCat"><option value="Semua">Semua Kategori</option></select>
-      <select id="filterPaid">
-        <option value="all">Semua Status</option>
-        <option value="paid">Lunas</option>
-        <option value="unpaid">Belum Lunas</option>
-      </select>
-      <input id="searchBox" type="search" placeholder="Cari deskripsi / nama / tanggal..." />
-    </section>
+    <!-- Alert Notification Message -->
+    <div id="alert" class="hidden mx-4 mt-3 p-3.5 rounded-xl text-xs font-semibold"></div>
 
-    <section id="txList"></section>
-  </main>
+    <!-- ==================== HALAMAN 1: FORM INPUT & GRAFIK ==================== -->
+    <div id="pageForm" class="hidden p-4 space-y-4">
+      
+      <!-- Summarize Charts Section (Tumpuk Atas Bawah) -->
+      <div class="space-y-3">
+        <!-- Grafik 1: Pengeluaran Kategori -->
+        <div class="bg-slate-50 border border-slate-200 p-3 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+            <h2 class="text-[11px] font-bold uppercase text-slate-500">Ringkasan Kategori</h2>
+            <span id="totalExpenseBadge" class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200 shadow-sm">
+              Total: Rp 0
+            </span>
+          </div>
+          <div class="relative flex justify-center items-center pt-2">
+            <canvas id="categoryChart" class="max-h-40 max-w-full"></canvas>
+          </div>
+        </div>
 
-  <button class="fab" id="btnAdd">+ Tambah</button>
-  <div class="toast" id="toast"></div>
+        <!-- Grafik 2: Status Pembayaran (Is Payed) -->
+        <div class="bg-slate-50 border border-slate-200 p-3 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div class="flex justify-between items-center border-b border-slate-200 pb-2 flex-wrap gap-1.5">
+            <h2 class="text-[11px] font-bold uppercase text-slate-500">Status Pembayaran</h2>
+            <div class="flex items-center space-x-1.5 text-[10px] font-bold">
+              <span id="totalLunasBadge" class="text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shadow-sm">
+                Lunas: Rp 0
+              </span>
+              <span id="totalBelumLunasBadge" class="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 shadow-sm">
+                Belum: Rp 0
+              </span>
+            </div>
+          </div>
+          <div class="relative flex justify-center items-center pt-2">
+            <canvas id="payedChart" class="max-h-40 max-w-full"></canvas>
+          </div>
+        </div>
+      </div>
 
-  <!-- Form Modal -->
-  <dialog id="txDialog">
-    <h2 id="txDialogTitle">Tambah Transaksi</h2>
-    <form id="txForm">
-      <input type="hidden" id="fNo" />
-      <div class="field">
-        <label>Tanggal (YYYY-MM-DD)</label>
-        <input type="date" id="fDate" required />
-      </div>
-      <div class="field">
-        <label>Nominal (Rp)</label>
-        <input type="number" id="fAmount" min="1" step="1" placeholder="150000" required />
-      </div>
-      <div class="field">
-        <label>Kategori</label>
-        <select id="fCat" required></select>
-      </div>
-      <div class="field">
-        <label>Responsible</label>
-        <select id="fResp" required></select>
-      </div>
-      <div class="field">
-        <label>Jam (HH:mm:ss)</label>
-        <input type="text" id="fHour" pattern="^\d{1,2}:\d{2}(:\d{2})?$" required />
-      </div>
-      <div class="field">
-        <label>Deskripsi</label>
-        <input type="text" id="fDesc" placeholder="Contoh: semen gresik x10" required />
-      </div>
-      <label class="check-row">
-        <input type="checkbox" id="fPaid" checked />
-        <span>Sudah dibayar (is payed)</span>
-      </label>
-      <div class="actions">
-        <button type="button" class="btn btn-danger" id="btnDelete" style="margin-right:auto;display:none">Hapus</button>
-        <button type="button" class="btn btn-ghost" id="btnCancelTx">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan</button>
-      </div>
-    </form>
-  </dialog>
+      <!-- Form Input Data -->
+      <form id="renovForm" onsubmit="handleSubmit(event)" class="space-y-3.5 pt-1 border-t border-slate-100">
+        
+        <!-- Nominal (Rp) -->
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nominal (Rp)</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold text-sm">Rp</span>
+            <input type="number" id="amount" required placeholder="0" 
+                   class="w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 text-base font-semibold outline-none transition">
+          </div>
+        </div>
 
-  <!-- Settings Modal -->
-  <dialog id="setDialog">
-    <h2>Koneksi Google Sheets</h2>
-    <form id="setForm">
-      <div class="field">
-        <label>URL Google Apps Script Web App</label>
-        <input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/.../exec" required />
+        <!-- Kategori & Penanggung Jawab -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Kategori</label>
+            <select id="category" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-700 text-xs font-medium">
+              <option value="">Pilih...</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Penanggung Jawab</label>
+            <select id="responsible" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-700 text-xs font-medium">
+              <option value="">Pilih...</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Deskripsi -->
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Deskripsi / Catatan</label>
+          <textarea id="description" rows="3" placeholder="Rincian pembelian, toko, atau keperluan..." 
+                    class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-700 text-xs transition resize-y"></textarea>
+        </div>
+
+        <!-- Is Payed Checkbox -->
+        <div>
+          <label class="flex items-center space-x-3 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition">
+            <input type="checkbox" id="isPayed" class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+            <span class="text-xs font-medium text-slate-700">Sudah Lunas / Dibayar (Is Payed)</span>
+          </label>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="btnSubmit" 
+                class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-200 transition duration-150 flex items-center justify-center space-x-2">
+          <span>Simpan Transaksi</span>
+        </button>
+      </form>
+
+      <!-- Button Ke Page All Data -->
+      <div class="pt-2 border-t border-slate-100 text-center">
+        <button type="button" onclick="showAllDataPage()" 
+                class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow transition flex items-center justify-center space-x-2">
+          <span>Lihat Semua Data (All Data)</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+        </button>
       </div>
-      <div class="field">
-        <label>API Token (opsional, sesuai Code.gs)</label>
-        <input type="password" id="sToken" placeholder="Kosongkan jika tidak memakai token" />
+    </div>
+
+    <!-- ==================== HALAMAN 2: ALL DATA LIST ==================== -->
+    <div id="pageList" class="hidden p-4 space-y-3">
+      <!-- List Header & Back Button -->
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">Daftar Transaksi</h2>
+          <p class="text-[11px] text-slate-500">Semua data transaksi terdaftar</p>
+        </div>
+        <span id="filteredTotalBadge" class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200 shadow-sm">
+          Total: Rp 0
+        </span>
+        <button type="button" onclick="showFormPage()" 
+                class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-lg transition flex items-center space-x-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+          <span>Kembali</span>
+        </button>
       </div>
-      <div class="actions">
-        <button type="button" class="btn btn-ghost" id="btnCancelSet">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan & Sync</button>
+
+      <!-- Filter Bar (3 Dropdowns) -->
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Kategori</label>
+          <select id="filterCategory" onchange="applyFilters()" class="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-[10px] font-medium text-slate-700 outline-none focus:ring-1 focus:ring-blue-500">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">P. Jawab</label>
+          <select id="filterResponsible" onchange="applyFilters()" class="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-[10px] font-medium text-slate-700 outline-none focus:ring-1 focus:ring-blue-500">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Status</label>
+          <select id="filterStatus" onchange="applyFilters()" class="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-[10px] font-medium text-slate-700 outline-none focus:ring-1 focus:ring-blue-500">
+            <option value="">Semua</option>
+            <option value="LUNAS">Lunas</option>
+            <option value="BELUM">Belum Lunas</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Loading Transactions Spinner -->
+      <div id="listLoading" class="py-8 text-center">
+        <div class="inline-block animate-spin rounded-full h-6 w-6 border-3 border-blue-600 border-t-transparent"></div>
+        <p class="mt-2 text-slate-500 text-xs">Memuat daftar transaksi...</p>
+      </div>
+
+      <!-- Container Cards Transaksi -->
+      <div id="transactionsContainer" class="space-y-2.5 max-h-[70vh] overflow-y-auto pr-1">
+        <!-- Generated via JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal Pengaturan URL Apps Script -->
+  <dialog id="settingsModal" class="rounded-2xl p-5 w-[92vw] max-w-sm shadow-xl border border-slate-200 backdrop:bg-slate-900/50">
+    <h2 class="text-sm font-bold text-slate-800 mb-1">Koneksi Google Apps Script</h2>
+    <p class="text-[11px] text-slate-500 mb-3">Tempel URL Web App deployment dari Google Sheets Anda.</p>
+    <form onsubmit="saveSettings(event)" class="space-y-3">
+      <input type="url" id="scriptUrlInput" required placeholder="https://script.google.com/macros/s/.../exec"
+             class="w-full p-2.5 border border-slate-300 rounded-xl text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
+      <div class="flex justify-end space-x-2">
+        <button type="button" onclick="document.getElementById('settingsModal').close()"
+                class="px-3 py-1.5 bg-slate-200 text-slate-700 text-xs font-bold rounded-lg">Batal</button>
+        <button type="submit"
+                class="px-3.5 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg">Simpan & Muat</button>
       </div>
     </form>
   </dialog>
 
   <script>
-    const KEY_URL = 'br_script_url';
-    const KEY_TOKEN = 'br_api_token';
-    const fmt = new Intl.NumberFormat('id-ID');
+    const STORAGE_KEY_URL = 'renov_apps_script_url';
+    let categoryChartInstance = null;
+    let payedChartInstance = null;
+    let allTransactionsData = [];
 
-    let state = {
-      transactions: [],
-      categories: ['Material', 'Tukang', 'Kontrakan', 'Furniture', 'Lain-Lain'],
-      responsibles: ['Agung', 'Dani']
-    };
+    const CHART_COLORS = [
+      '#3b82f6', '#10b981', '#f59e0b', '#ef4444', 
+      '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'
+    ];
 
-    const $ = (id) => document.getElementById(id);
-
-    function toast(msg) {
-      const el = $('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
-    }
-
-    function setLoading(on) {
-      $('loader').style.display = on ? 'block' : 'none';
-    }
-
-    function getCreds() {
-      return {
-        url: (localStorage.getItem(KEY_URL) || '').trim(),
-        token: (localStorage.getItem(KEY_TOKEN) || '').trim()
-      };
-    }
-
-    async function apiGetList() {
-      const { url, token } = getCreds();
-      if (!url) { openSettings(); return; }
-      setLoading(true);
-      try {
-        const sep = url.includes('?') ? '&' : '?';
-        const q = `${url}${sep}action=list${token ? '&token=' + encodeURIComponent(token) : ''}`;
-        const res = await fetch(q);
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Gagal membaca data');
-        if (data.master?.categories?.length) state.categories = data.master.categories;
-        if (data.master?.responsibles?.length) state.responsibles = data.master.responsibles;
-        state.transactions = data.transactions || [];
-        populateSelects();
-        render();
-      } catch (err) {
-        toast('Gagal sync: ' + err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    async function apiPost(payload, msg) {
-      const { url, token } = getCreds();
-      if (!url) { openSettings(); return; }
-      if (token) payload.token = token;
-      setLoading(true);
-      try {
-        // Use text/plain to avoid CORS preflight on Google Apps Script
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Operasi gagal');
-        toast(msg);
-        await apiGetList();
-      } catch (err) {
-        setLoading(false);
-        toast('Gagal simpan: ' + err.message);
-      }
-    }
-
-    function populateSelects() {
-      const curFilter = $('filterCat').value;
-      $('filterCat').innerHTML = '<option value="Semua">Semua Kategori</option>' +
-        state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      if ([...$('filterCat').options].some((o) => o.value === curFilter)) {
-        $('filterCat').value = curFilter;
-      }
-      $('fCat').innerHTML = state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      $('fResp').innerHTML = state.responsibles.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
-    }
-
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
-
-    function render() {
-      const cat = $('filterCat').value;
-      const paid = $('filterPaid').value;
-      const q = $('searchBox').value.trim().toLowerCase();
-
-      const filtered = state.transactions.filter((t) => {
-        if (cat !== 'Semua' && t.category !== cat) return false;
-        if (paid === 'paid' && !t.isPayed) return false;
-        if (paid === 'unpaid' && t.isPayed) return false;
-        if (q && !(
-          t.description.toLowerCase().includes(q) ||
-          t.responsible.toLowerCase().includes(q) ||
-          t.date.includes(q)
-        )) return false;
-        return true;
-      });
-
-      let total = 0, unpaid = 0;
-      const byCat = {};
-      filtered.forEach((t) => {
-        total += Number(t.amount) || 0;
-        if (!t.isPayed) unpaid++;
-        byCat[t.category] = (byCat[t.category] || 0) + (Number(t.amount) || 0);
-      });
-
-      $('sumTotal').textContent = 'Rp ' + fmt.format(total);
-      $('sumMeta').textContent = `${filtered.length} transaksi • Belum lunas: ${unpaid}`;
-      $('catChips').innerHTML = Object.entries(byCat)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => `<span class="chip">${esc(k)}: Rp ${fmt.format(v)}</span>`)
-        .join('');
-
-      const listEl = $('txList');
-      if (!filtered.length) {
-        listEl.innerHTML = '<div class="empty">Tidak ada transaksi yang cocok.</div>';
-        return;
-      }
-
-      listEl.innerHTML = filtered.map((t) => `
-        <div class="tx-item ${t.isPayed ? '' : 'unpaid'}" data-no="${t.no}">
-          <div class="tx-top">
-            <div class="tx-desc">${esc(t.description)}</div>
-            <div class="tx-amt">Rp ${fmt.format(t.amount)}</div>
-          </div>
-          <div class="tx-bottom">
-            <span>#${t.no} • ${esc(t.date)} • ${esc(t.category)} • ${esc(t.responsible)}</span>
-            <span class="badge ${t.isPayed ? 'badge-paid' : 'badge-unpaid'}" data-toggle="${t.no}">
-              ${t.isPayed ? 'LUNAS' : 'BELUM'}
-            </span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function openTxModal(tx = null) {
-      const now = new Date();
-      const today = now.toISOString().slice(0, 10);
-      const hour = now.toTimeString().slice(0, 8);
-      $('txDialogTitle').textContent = tx ? `Edit Transaksi #${tx.no}` : 'Tambah Transaksi';
-      $('fNo').value = tx ? tx.no : '';
-      $('fDate').value = tx ? tx.date : today;
-      $('fAmount').value = tx ? tx.amount : '';
-      $('fCat').value = tx ? tx.category : state.categories[0];
-      $('fResp').value = tx ? tx.responsible : state.responsibles[0];
-      $('fHour').value = (tx && tx.hour) ? tx.hour : hour;
-      $('fDesc').value = tx ? tx.description : '';
-      $('fPaid').checked = tx ? tx.isPayed : true;
-      $('btnDelete').style.display = tx ? 'inline-block' : 'none';
-      $('txDialog').showModal();
+    function getScriptUrl() {
+      return (localStorage.getItem(STORAGE_KEY_URL) || '').trim();
     }
 
     function openSettings() {
-      const { url, token } = getCreds();
-      $('sUrl').value = url;
-      $('sToken').value = token;
-      $('setDialog').showModal();
+      document.getElementById('scriptUrlInput').value = getScriptUrl();
+      document.getElementById('settingsModal').showModal();
     }
 
-    $('btnSync').onclick = apiGetList;
-    $('btnSettings').onclick = openSettings;
-    $('btnAdd').onclick = () => openTxModal(null);
-    $('btnCancelTx').onclick = () => $('txDialog').close();
-    $('btnCancelSet').onclick = () => $('setDialog').close();
-    $('filterCat').onchange = render;
-    $('filterPaid').onchange = render;
-    $('searchBox').oninput = render;
+    function saveSettings(e) {
+      e.preventDefault();
+      const url = document.getElementById('scriptUrlInput').value.trim();
+      localStorage.setItem(STORAGE_KEY_URL, url);
+      document.getElementById('settingsModal').close();
+      loadConfigData();
+    }
 
-    $('txList').onclick = (e) => {
-      const toggleNo = e.target.getAttribute('data-toggle');
-      if (toggleNo) {
-        e.stopPropagation();
-        const tx = state.transactions.find((x) => String(x.no) === toggleNo);
-        if (tx) apiPost({ action: 'toggle_paid', no: tx.no, isPayed: !tx.isPayed }, 'Status pembayaran diperbarui');
+    async function apiGet(action) {
+      const baseUrl = getScriptUrl();
+      if (!baseUrl) throw new Error('URL Apps Script belum diatur');
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${baseUrl}${sep}action=${encodeURIComponent(action)}`);
+      return await res.json();
+    }
+
+    async function apiPost(action, payload) {
+      const baseUrl = getScriptUrl();
+      if (!baseUrl) throw new Error('URL Apps Script belum diatur');
+      const res = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action }, payload))
+      });
+      return await res.json();
+    }
+
+    window.onload = function() {
+      if (!getScriptUrl()) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('pageForm').classList.remove('hidden');
+        openSettings();
         return;
       }
-      const item = e.target.closest('.tx-item');
-      if (item) {
-        const no = item.getAttribute('data-no');
-        const tx = state.transactions.find((x) => String(x.no) === no);
-        if (tx) openTxModal(tx);
+      loadConfigData();
+    };
+
+    async function loadConfigData() {
+      document.getElementById('loading').classList.remove('hidden');
+      try {
+        const config = await apiGet('config');
+        initApp(config);
+      } catch (err) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('pageForm').classList.remove('hidden');
+        showError(err);
       }
-    };
+    }
 
-    $('txForm').onsubmit = async (e) => {
+    function initApp(config) {
+      populateDropdowns(config);
+      updateSummaries(config.categorySummary, config.payedSummary, config.totalExpense);
+
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('pageForm').classList.remove('hidden');
+    }
+
+    function populateDropdowns(config) {
+      const catSelect = document.getElementById('category');
+      const respSelect = document.getElementById('responsible');
+
+      catSelect.innerHTML = '<option value="">Pilih...</option>';
+      respSelect.innerHTML = '<option value="">Pilih...</option>';
+
+      (config.categories || []).forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catSelect.appendChild(opt);
+      });
+
+      (config.responsibles || []).forEach(resp => {
+        const opt = document.createElement('option');
+        opt.value = resp;
+        opt.textContent = resp;
+        respSelect.appendChild(opt);
+      });
+
+      populateFilterOptions(config);
+    }
+
+    function populateFilterOptions(config) {
+      const fCat = document.getElementById('filterCategory');
+      const fResp = document.getElementById('filterResponsible');
+      if (!fCat || !fResp) return;
+
+      fCat.innerHTML = '<option value="">Semua</option>';
+      fResp.innerHTML = '<option value="">Semua</option>';
+
+      (config.categories || []).forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        fCat.appendChild(opt);
+      });
+
+      (config.responsibles || []).forEach(resp => {
+        const opt = document.createElement('option');
+        opt.value = resp;
+        opt.textContent = resp;
+        fResp.appendChild(opt);
+      });
+    }
+
+    function updateSummaries(categorySummary, payedSummary, totalExpense) {
+      const totalBadge = document.getElementById('totalExpenseBadge');
+      if (totalBadge) totalBadge.textContent = 'Total: ' + formatRupiah(totalExpense || 0);
+
+      const lunasBadge = document.getElementById('totalLunasBadge');
+      if (lunasBadge) lunasBadge.textContent = 'Lunas: ' + formatRupiah(payedSummary ? (payedSummary['Lunas'] || 0) : 0);
+
+      const belumLunasBadge = document.getElementById('totalBelumLunasBadge');
+      if (belumLunasBadge) belumLunasBadge.textContent = 'Belum: ' + formatRupiah(payedSummary ? (payedSummary['Belum Lunas'] || 0) : 0);
+
+      renderCategoryChart(categorySummary || {});
+      renderPayedChart(payedSummary || {});
+    }
+
+    function renderCategoryChart(summary) {
+      const labels = Object.keys(summary);
+      const dataValues = Object.values(summary);
+
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+
+      if (categoryChartInstance) {
+        categoryChartInstance.destroy();
+      }
+
+      categoryChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: dataValues,
+            backgroundColor: CHART_COLORS.slice(0, labels.length),
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { size: 10 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.label + ': ' + formatRupiah(context.raw);
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderPayedChart(summary) {
+      const labels = ['Lunas', 'Belum Lunas'];
+      const dataValues = [summary['Lunas'] || 0, summary['Belum Lunas'] || 0];
+
+      const ctx = document.getElementById('payedChart').getContext('2d');
+
+      if (payedChartInstance) {
+        payedChartInstance.destroy();
+      }
+
+      payedChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: dataValues,
+            backgroundColor: ['#10b981', '#f59e0b'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 10, font: { size: 10 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.label + ': ' + formatRupiah(context.raw);
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function handleSubmit(e) {
       e.preventDefault();
-      const no = $('fNo').value;
-      const payload = {
-        action: no ? 'update' : 'create',
-        date: $('fDate').value,
-        amount: Number($('fAmount').value),
-        category: $('fCat').value,
-        responsible: $('fResp').value,
-        hour: $('fHour').value.trim(),
-        description: $('fDesc').value.trim(),
-        isPayed: $('fPaid').checked
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></span> Menyimpan...`;
+
+      const formData = {
+        amount: document.getElementById('amount').value,
+        category: document.getElementById('category').value,
+        responsible: document.getElementById('responsible').value,
+        description: document.getElementById('description').value,
+        isPayed: document.getElementById('isPayed').checked ? 'TRUE' : 'FALSE'
       };
-      if (no) payload.no = Number(no);
-      $('txDialog').close();
-      await apiPost(payload, no ? 'Transaksi diperbarui' : 'Transaksi disimpan');
-    };
 
-    $('btnDelete').onclick = async () => {
-      const no = Number($('fNo').value);
-      if (!no || !confirm(`Hapus transaksi #${no}?`)) return;
-      $('txDialog').close();
-      await apiPost({ action: 'delete', no }, 'Transaksi dihapus');
-    };
+      try {
+        const res = await apiPost('save', formData);
+        onSaveSuccess(res);
+      } catch (err) {
+        showError(err);
+      }
+    }
 
-    $('setForm').onsubmit = (e) => {
-      e.preventDefault();
-      localStorage.setItem(KEY_URL, $('sUrl').value.trim());
-      localStorage.setItem(KEY_TOKEN, $('sToken').value.trim());
-      $('setDialog').close();
-      apiGetList();
-    };
+    function onSaveSuccess(res) {
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = false;
+      btn.innerHTML = `<span>Simpan Transaksi</span>`;
+
+      showAlert(res.message, res.success ? 'success' : 'error');
+
+      if (res.success) {
+        document.getElementById('amount').value = '';
+        document.getElementById('category').value = '';
+        document.getElementById('responsible').value = '';
+        document.getElementById('description').value = '';
+        document.getElementById('isPayed').checked = false;
+
+        updateSummaries(res.categorySummary, res.payedSummary, res.totalExpense);
+      }
+    }
+
+    function showAllDataPage() {
+      document.getElementById('pageForm').classList.add('hidden');
+      document.getElementById('pageList').classList.remove('hidden');
+      loadTransactionsList();
+    }
+
+    function showFormPage() {
+      document.getElementById('pageList').classList.add('hidden');
+      document.getElementById('pageForm').classList.remove('hidden');
+    }
+
+    async function loadTransactionsList() {
+      document.getElementById('listLoading').classList.remove('hidden');
+      document.getElementById('transactionsContainer').innerHTML = '';
+
+      try {
+        const res = await apiGet('all');
+        renderTransactionsList(res);
+      } catch (err) {
+        document.getElementById('listLoading').classList.add('hidden');
+        showError(err);
+      }
+    }
+
+    function renderTransactionsList(res) {
+      document.getElementById('listLoading').classList.add('hidden');
+      const container = document.getElementById('transactionsContainer');
+
+      if (!res.success || !res.data || res.data.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Belum ada data transaksi tersimpan.</p>`;
+        return;
+      }
+
+      allTransactionsData = res.data;
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const selectedCat = document.getElementById('filterCategory').value;
+      const selectedResp = document.getElementById('filterResponsible').value;
+      const selectedStatus = document.getElementById('filterStatus').value;
+
+      const filtered = allTransactionsData.filter(item => {
+        const matchCat = !selectedCat || item.category === selectedCat;
+        const matchResp = !selectedResp || item.responsible === selectedResp;
+        let matchStatus = true;
+        if (selectedStatus === 'LUNAS') matchStatus = item.isPayed === true;
+        if (selectedStatus === 'BELUM') matchStatus = item.isPayed === false;
+
+        return matchCat && matchResp && matchStatus;
+      });
+
+      renderFilteredCards(filtered);
+    }
+
+    function renderFilteredCards(dataList) {
+      const container = document.getElementById('transactionsContainer');
+      const filteredTotalBadge = document.getElementById('filteredTotalBadge');
+
+      const totalFilteredAmount = dataList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      if (filteredTotalBadge) {
+        filteredTotalBadge.textContent = 'Total: ' + formatRupiah(totalFilteredAmount);
+      }
+
+      if (dataList.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Tidak ada transaksi yang cocok dengan filter.</p>`;
+        return;
+      }
+
+      let html = '';
+
+      dataList.forEach(item => {
+        const isLunas = item.isPayed;
+        const badgeClass = isLunas 
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200' 
+          : 'bg-amber-100 text-amber-800 border-amber-200';
+        const badgeText = isLunas ? 'Lunas' : 'Belum Lunas';
+
+        html += `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm hover:shadow transition">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">#${item.no} • ${item.date} ${item.hour || ''}</span>
+                <h3 class="text-sm font-bold text-slate-800 mt-0.5">${formatRupiah(item.amount)}</h3>
+              </div>
+              <button type="button" onclick="togglePayedStatus(${item.rowIndex}, ${item.isPayed})"
+                      class="px-2.5 py-1 text-[10px] font-bold rounded-full border shadow-sm transition hover:opacity-80 flex items-center space-x-1 ${badgeClass}">
+                <span>${badgeText}</span>
+                <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+              </button>
+            </div>
+            
+            <div class="mt-2 flex items-center space-x-2 text-[11px] text-slate-600 font-medium">
+              <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md border border-blue-100">${item.category || '-'}</span>
+              <span class="bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">${item.responsible || '-'}</span>
+            </div>
+
+            ${item.description ? `<p class="mt-2 text-xs text-slate-600 bg-white p-2 rounded-lg border border-slate-200 italic">${item.description}</p>` : ''}
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    async function togglePayedStatus(rowIndex, currentIsPayed) {
+      const newStatus = !currentIsPayed;
+
+      try {
+        const res = await apiPost('toggle_payed', { rowIndex, isPayed: newStatus });
+        if (res.success) {
+          showAlert('Status pembayaran berhasil diperbarui!', 'success');
+          updateSummaries(res.categorySummary, res.payedSummary, res.totalExpense);
+          loadTransactionsList();
+        } else {
+          showError({ message: res.message });
+        }
+      } catch (err) {
+        showError(err);
+      }
+    }
+
+    function formatRupiah(number) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0
+      }).format(number);
+    }
+
+    function showError(err) {
+      const btn = document.getElementById('btnSubmit');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<span>Simpan Transaksi</span>`;
+      }
+      showAlert('Terjadi kesalahan: ' + (err.message || err), 'error');
+    }
+
+    function showAlert(msg, type) {
+      const alert = document.getElementById('alert');
+      alert.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-red-100', 'text-red-800');
+      
+      if (type === 'success') {
+        alert.classList.add('bg-emerald-100', 'text-emerald-800');
+      } else {
+        alert.classList.add('bg-red-100', 'text-red-800');
+      }
+      
+      alert.textContent = msg;
+      
+      setTimeout(() => {
+        alert.classList.add('hidden');
+      }, 4000);
+    }
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
-
-    populateSelects();
-    if (getCreds().url) apiGetList();
-    else openSettings();
   </script>
 </body>
 </html>
