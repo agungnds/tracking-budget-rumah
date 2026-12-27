@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0F766E" />
+  <title>Budget Rumah</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --primary: #0F766E;
+      --primary-dark: #115E59;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --green: #15803D;
+      --red: #DC2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 72px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--primary); color: #fff;
+      padding: 12px 14px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.12);
+    }
+    header h1 { font-size: 17px; flex: 1; }
+    .btn {
+      border: 0; border-radius: 8px; padding: 7px 11px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-header { background: var(--primary-dark); color: #fff; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-ghost { background: #E2E8F0; color: var(--text); }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 10px;
+    }
+    .total { font-size: 24px; font-weight: 700; }
+    .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      font-size: 11px; background: #F8FAFC; border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 9px; color: #334155;
+    }
+    .filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .filters select, .filters input {
+      padding: 9px 10px; border: 1px solid var(--border);
+      border-radius: 8px; background: #fff; font-size: 13px;
+    }
+    .filters select { min-width: 120px; }
+    .filters input { flex: 1; min-width: 140px; }
+    .tx-item {
+      background: #fff; border-radius: 10px; padding: 12px;
+      margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+      cursor: pointer; border-left: 4px solid var(--primary);
+    }
+    .tx-item.unpaid { border-left-color: var(--red); }
+    .tx-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .tx-desc { font-weight: 600; font-size: 14px; word-break: break-word; }
+    .tx-amt { font-weight: 700; font-size: 14px; color: var(--primary); white-space: nowrap; }
+    .tx-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 6px; font-size: 12px; color: var(--muted); gap: 8px;
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+    }
+    .badge-paid { background: #DCFCE7; color: var(--green); }
+    .badge-unpaid { background: #FEE2E2; color: var(--red); }
+    .fab {
+      position: fixed; right: 18px; bottom: 18px;
+      background: var(--primary); color: #fff; border: 0;
+      border-radius: 999px; padding: 14px 20px; font-size: 15px; font-weight: 700;
+      box-shadow: 0 4px 12px rgba(15,118,110,.35); cursor: pointer;
+    }
+    .bar {
+      height: 3px; background: #99F6E4; width: 100%; display: none;
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: .4; } to { opacity: 1; } }
+    dialog {
+      border: 0; border-radius: 14px; padding: 18px; width: min(94vw, 440px);
+      margin: auto; box-shadow: 0 12px 30px rgba(0,0,0,.25);
+    }
+    dialog::backdrop { background: rgba(15,23,42,.5); }
+    dialog h2 { font-size: 16px; margin-bottom: 12px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px;
+    }
+    .check-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 14px; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%);
+      background: #0F172A; color: #fff; padding: 9px 14px; border-radius: 8px;
+      font-size: 13px; display: none; z-index: 50; max-width: 90vw;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Budget Rumah</h1>
+    <button class="btn btn-header" id="btnSync">Sync</button>
+    <button class="btn btn-header" id="btnSettings">URL</button>
+  </header>
+  <div class="bar" id="loader"></div>
+
+  <main class="container">
+    <section class="card">
+      <div class="total" id="sumTotal">Rp 0</div>
+      <div class="meta" id="sumMeta">Belum tersambung ke Google Sheets</div>
+      <div class="chips" id="catChips"></div>
+    </section>
+
+    <section class="filters">
+      <select id="filterCat"><option value="Semua">Semua Kategori</option></select>
+      <select id="filterPaid">
+        <option value="all">Semua Status</option>
+        <option value="paid">Lunas</option>
+        <option value="unpaid">Belum Lunas</option>
+      </select>
+      <input id="searchBox" type="search" placeholder="Cari deskripsi / nama / tanggal..." />
+    </section>
+
+    <section id="txList"></section>
+  </main>
+
+  <button class="fab" id="btnAdd">+ Tambah</button>
+  <div class="toast" id="toast"></div>
+
+  <!-- Form Modal -->
+  <dialog id="txDialog">
+    <h2 id="txDialogTitle">Tambah Transaksi</h2>
+    <form id="txForm">
+      <input type="hidden" id="fNo" />
+      <div class="field">
+        <label>Tanggal (YYYY-MM-DD)</label>
+        <input type="date" id="fDate" required />
+      </div>
+      <div class="field">
+        <label>Nominal (Rp)</label>
+        <input type="number" id="fAmount" min="1" step="1" placeholder="150000" required />
+      </div>
+      <div class="field">
+        <label>Kategori</label>
+        <select id="fCat" required></select>
+      </div>
+      <div class="field">
+        <label>Responsible</label>
+        <select id="fResp" required></select>
+      </div>
+      <div class="field">
+        <label>Jam (HH:mm:ss)</label>
+        <input type="text" id="fHour" pattern="^\d{1,2}:\d{2}(:\d{2})?$" required />
+      </div>
+      <div class="field">
+        <label>Deskripsi</label>
+        <input type="text" id="fDesc" placeholder="Contoh: semen gresik x10" required />
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="fPaid" checked />
+        <span>Sudah dibayar (is payed)</span>
+      </label>
+      <div class="actions">
+        <button type="button" class="btn btn-danger" id="btnDelete" style="margin-right:auto;display:none">Hapus</button>
+        <button type="button" class="btn btn-ghost" id="btnCancelTx">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings Modal -->
+  <dialog id="setDialog">
+    <h2>Koneksi Google Sheets</h2>
+    <form id="setForm">
+      <div class="field">
+        <label>URL Google Apps Script Web App</label>
+        <input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/.../exec" required />
+      </div>
+      <div class="field">
+        <label>API Token (opsional, sesuai Code.gs)</label>
+        <input type="password" id="sToken" placeholder="Kosongkan jika tidak memakai token" />
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="btnCancelSet">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan & Sync</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const KEY_URL = 'br_script_url';
+    const KEY_TOKEN = 'br_api_token';
+    const fmt = new Intl.NumberFormat('id-ID');
+
+    let state = {
+      transactions: [],
+      categories: ['Material', 'Tukang', 'Kontrakan', 'Furniture', 'Lain-Lain'],
+      responsibles: ['Agung', 'Dani']
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function setLoading(on) {
+      $('loader').style.display = on ? 'block' : 'none';
+    }
+
+    function getCreds() {
+      return {
+        url: (localStorage.getItem(KEY_URL) || '').trim(),
+        token: (localStorage.getItem(KEY_TOKEN) || '').trim()
+      };
+    }
+
+    async function apiGetList() {
+      const { url, token } = getCreds();
+      if (!url) { openSettings(); return; }
+      setLoading(true);
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const q = `${url}${sep}action=list${token ? '&token=' + encodeURIComponent(token) : ''}`;
+        const res = await fetch(q);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Gagal membaca data');
+        if (data.master?.categories?.length) state.categories = data.master.categories;
+        if (data.master?.responsibles?.length) state.responsibles = data.master.responsibles;
+        state.transactions = data.transactions || [];
+        populateSelects();
+        render();
+      } catch (err) {
+        toast('Gagal sync: ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function apiPost(payload, msg) {
+      const { url, token } = getCreds();
+      if (!url) { openSettings(); return; }
+      if (token) payload.token = token;
+      setLoading(true);
+      try {
+        // Use text/plain to avoid CORS preflight on Google Apps Script
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Operasi gagal');
+        toast(msg);
+        await apiGetList();
+      } catch (err) {
+        setLoading(false);
+        toast('Gagal simpan: ' + err.message);
+      }
+    }
+
+    function populateSelects() {
+      const curFilter = $('filterCat').value;
+      $('filterCat').innerHTML = '<option value="Semua">Semua Kategori</option>' +
+        state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if ([...$('filterCat').options].some((o) => o.value === curFilter)) {
+        $('filterCat').value = curFilter;
+      }
+      $('fCat').innerHTML = state.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      $('fResp').innerHTML = state.responsibles.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function render() {
+      const cat = $('filterCat').value;
+      const paid = $('filterPaid').value;
+      const q = $('searchBox').value.trim().toLowerCase();
+
+      const filtered = state.transactions.filter((t) => {
+        if (cat !== 'Semua' && t.category !== cat) return false;
+        if (paid === 'paid' && !t.isPayed) return false;
+        if (paid === 'unpaid' && t.isPayed) return false;
+        if (q && !(
+          t.description.toLowerCase().includes(q) ||
+          t.responsible.toLowerCase().includes(q) ||
+          t.date.includes(q)
+        )) return false;
+        return true;
+      });
+
+      let total = 0, unpaid = 0;
+      const byCat = {};
+      filtered.forEach((t) => {
+        total += Number(t.amount) || 0;
+        if (!t.isPayed) unpaid++;
+        byCat[t.category] = (byCat[t.category] || 0) + (Number(t.amount) || 0);
+      });
+
+      $('sumTotal').textContent = 'Rp ' + fmt.format(total);
+      $('sumMeta').textContent = `${filtered.length} transaksi • Belum lunas: ${unpaid}`;
+      $('catChips').innerHTML = Object.entries(byCat)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<span class="chip">${esc(k)}: Rp ${fmt.format(v)}</span>`)
+        .join('');
+
+      const listEl = $('txList');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="empty">Tidak ada transaksi yang cocok.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((t) => `
+        <div class="tx-item ${t.isPayed ? '' : 'unpaid'}" data-no="${t.no}">
+          <div class="tx-top">
+            <div class="tx-desc">${esc(t.description)}</div>
+            <div class="tx-amt">Rp ${fmt.format(t.amount)}</div>
+          </div>
+          <div class="tx-bottom">
+            <span>#${t.no} • ${esc(t.date)} • ${esc(t.category)} • ${esc(t.responsible)}</span>
+            <span class="badge ${t.isPayed ? 'badge-paid' : 'badge-unpaid'}" data-toggle="${t.no}">
+              ${t.isPayed ? 'LUNAS' : 'BELUM'}
+            </span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openTxModal(tx = null) {
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const hour = now.toTimeString().slice(0, 8);
+      $('txDialogTitle').textContent = tx ? `Edit Transaksi #${tx.no}` : 'Tambah Transaksi';
+      $('fNo').value = tx ? tx.no : '';
+      $('fDate').value = tx ? tx.date : today;
+      $('fAmount').value = tx ? tx.amount : '';
+      $('fCat').value = tx ? tx.category : state.categories[0];
+      $('fResp').value = tx ? tx.responsible : state.responsibles[0];
+      $('fHour').value = (tx && tx.hour) ? tx.hour : hour;
+      $('fDesc').value = tx ? tx.description : '';
+      $('fPaid').checked = tx ? tx.isPayed : true;
+      $('btnDelete').style.display = tx ? 'inline-block' : 'none';
+      $('txDialog').showModal();
+    }
+
+    function openSettings() {
+      const { url, token } = getCreds();
+      $('sUrl').value = url;
+      $('sToken').value = token;
+      $('setDialog').showModal();
+    }
+
+    $('btnSync').onclick = apiGetList;
+    $('btnSettings').onclick = openSettings;
+    $('btnAdd').onclick = () => openTxModal(null);
+    $('btnCancelTx').onclick = () => $('txDialog').close();
+    $('btnCancelSet').onclick = () => $('setDialog').close();
+    $('filterCat').onchange = render;
+    $('filterPaid').onchange = render;
+    $('searchBox').oninput = render;
+
+    $('txList').onclick = (e) => {
+      const toggleNo = e.target.getAttribute('data-toggle');
+      if (toggleNo) {
+        e.stopPropagation();
+        const tx = state.transactions.find((x) => String(x.no) === toggleNo);
+        if (tx) apiPost({ action: 'toggle_paid', no: tx.no, isPayed: !tx.isPayed }, 'Status pembayaran diperbarui');
+        return;
+      }
+      const item = e.target.closest('.tx-item');
+      if (item) {
+        const no = item.getAttribute('data-no');
+        const tx = state.transactions.find((x) => String(x.no) === no);
+        if (tx) openTxModal(tx);
+      }
+    };
+
+    $('txForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const no = $('fNo').value;
+      const payload = {
+        action: no ? 'update' : 'create',
+        date: $('fDate').value,
+        amount: Number($('fAmount').value),
+        category: $('fCat').value,
+        responsible: $('fResp').value,
+        hour: $('fHour').value.trim(),
+        description: $('fDesc').value.trim(),
+        isPayed: $('fPaid').checked
+      };
+      if (no) payload.no = Number(no);
+      $('txDialog').close();
+      await apiPost(payload, no ? 'Transaksi diperbarui' : 'Transaksi disimpan');
+    };
+
+    $('btnDelete').onclick = async () => {
+      const no = Number($('fNo').value);
+      if (!no || !confirm(`Hapus transaksi #${no}?`)) return;
+      $('txDialog').close();
+      await apiPost({ action: 'delete', no }, 'Transaksi dihapus');
+    };
+
+    $('setForm').onsubmit = (e) => {
+      e.preventDefault();
+      localStorage.setItem(KEY_URL, $('sUrl').value.trim());
+      localStorage.setItem(KEY_TOKEN, $('sToken').value.trim());
+      $('setDialog').close();
+      apiGetList();
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    populateSelects();
+    if (getCreds().url) apiGetList();
+    else openSettings();
+  </script>
+</body>
+</html>

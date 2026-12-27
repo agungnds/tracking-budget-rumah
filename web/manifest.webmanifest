@@ -1,0 +1,15 @@
+{
+  "name": "Budget Rumah Tracker",
+  "short_name": "Budget Rumah",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F1F5F9",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

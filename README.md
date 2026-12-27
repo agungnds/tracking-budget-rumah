@@ -4,7 +4,8 @@ Aplikasi Android native minimalis (tanpa dependency eksternal, ukuran APK ~150�
 
 ## Struktur Folder
 - `apps-script/Code.gs` — Backend Google Apps Script (Web App API untuk `list`, `create`, `update`, `toggle_paid`, `delete` sesuai validasi `master data` & format sheet `transaction`).
-- `android/` — Source code Android native (pure Java + Android SDK, 0 library pihak ketiga).
+- `web/` — **Web App / PWA super ringan (< 20 KB)** yang bisa langsung dibuka di browser HP/PC atau di-install ("Add to Home Screen").
+- `android/` — Source code Android native (pure Java + Android SDK, 0 library pihak ketiga, ukuran APK ~19 KB).
 - `.github/workflows/build-apk.yml` — Workflow GitHub Actions untuk mem-build file `.apk` secara otomatis.
 - `data/` — Ekspor snapshot lokal dari Google Sheets (`TrackingBudgetRumah.xlsx`, `transaction.csv`, `master_data.csv`).
 
