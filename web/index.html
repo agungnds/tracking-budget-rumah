@@ -247,21 +247,55 @@
       loadConfigData();
     }
 
+    const __pendingHttp = {};
+    let __reqSeq = 0;
+
+    window.__onAndroidHttp = function(reqId, ok, payload) {
+      const cb = __pendingHttp[reqId];
+      if (!cb) return;
+      delete __pendingHttp[reqId];
+      if (ok) {
+        try {
+          cb.resolve(JSON.parse(payload));
+        } catch (e) {
+          cb.reject(new Error('Respons bukan JSON valid: ' + String(payload).slice(0, 120)));
+        }
+      } else {
+        cb.reject(new Error(payload));
+      }
+    };
+
+    function androidHttpCall(method, url, body) {
+      return new Promise((resolve, reject) => {
+        const reqId = 'r_' + (++__reqSeq);
+        __pendingHttp[reqId] = { resolve, reject };
+        window.AndroidHttp.request(reqId, method, url, body || '');
+      });
+    }
+
     async function apiGet(action) {
       const baseUrl = getScriptUrl();
       if (!baseUrl) throw new Error('URL Apps Script belum diatur');
       const sep = baseUrl.includes('?') ? '&' : '?';
-      const res = await fetch(`${baseUrl}${sep}action=${encodeURIComponent(action)}`);
+      const targetUrl = `${baseUrl}${sep}action=${encodeURIComponent(action)}`;
+      if (window.AndroidHttp && typeof window.AndroidHttp.request === 'function') {
+        return await androidHttpCall('GET', targetUrl, '');
+      }
+      const res = await fetch(targetUrl);
       return await res.json();
     }
 
     async function apiPost(action, payload) {
       const baseUrl = getScriptUrl();
       if (!baseUrl) throw new Error('URL Apps Script belum diatur');
+      const bodyStr = JSON.stringify(Object.assign({ action }, payload));
+      if (window.AndroidHttp && typeof window.AndroidHttp.request === 'function') {
+        return await androidHttpCall('POST', baseUrl, bodyStr);
+      }
       const res = await fetch(baseUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ action }, payload))
+        body: bodyStr
       });
       return await res.json();
     }
@@ -633,7 +667,7 @@
       
       setTimeout(() => {
         alert.classList.add('hidden');
-      }, 4000);
+      }, 8000);
     }
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
