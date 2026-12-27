@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private class AndroidHttpBridge {
+    public class AndroidHttpBridge {
         @JavascriptInterface
         public void request(final String reqId, final String method, final String urlStr, final String body) {
             executor.execute(() -> {

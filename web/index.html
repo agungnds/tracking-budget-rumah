@@ -279,7 +279,11 @@
       const sep = baseUrl.includes('?') ? '&' : '?';
       const targetUrl = `${baseUrl}${sep}action=${encodeURIComponent(action)}`;
       if (window.AndroidHttp && typeof window.AndroidHttp.request === 'function') {
-        return await androidHttpCall('GET', targetUrl, '');
+        try {
+          return await androidHttpCall('GET', targetUrl, '');
+        } catch (e) {
+          throw new Error('[AndroidHttp GET] ' + (e.message || e));
+        }
       }
       const res = await fetch(targetUrl);
       return await res.json();
@@ -290,7 +294,11 @@
       if (!baseUrl) throw new Error('URL Apps Script belum diatur');
       const bodyStr = JSON.stringify(Object.assign({ action }, payload));
       if (window.AndroidHttp && typeof window.AndroidHttp.request === 'function') {
-        return await androidHttpCall('POST', baseUrl, bodyStr);
+        try {
+          return await androidHttpCall('POST', baseUrl, bodyStr);
+        } catch (e) {
+          throw new Error('[AndroidHttp POST] ' + (e.message || e));
+        }
       }
       const res = await fetch(baseUrl, {
         method: 'POST',
@@ -664,10 +672,12 @@
       }
       
       alert.textContent = msg;
-      
-      setTimeout(() => {
-        alert.classList.add('hidden');
-      }, 8000);
+
+      if (type === 'success') {
+        setTimeout(() => {
+          alert.classList.add('hidden');
+        }, 5000);
+      }
     }
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
